@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freeplix/core/network/api_exception.dart';
+import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_item.dart';
 import 'package:freeplix/data/models/media_type.dart';
 import 'package:freeplix/data/repositories/tmdb_repository.dart';
@@ -24,6 +25,8 @@ void main() {
   setUpAll(() {
     registerFallbackValue(MovieFeed.popular);
     registerFallbackValue(SeriesFeed.popular);
+    registerFallbackValue(MediaType.movie);
+    registerFallbackValue(const MediaFilter());
   });
 
   setUp(() {
@@ -46,6 +49,26 @@ void main() {
     ).thenAnswer(
       (_) async => MediaPage(items: [item(20)], page: 1, totalPages: 1),
     );
+    when(
+      () => repository.discover(
+        any(),
+        page: any(named: 'page'),
+        filter: any(named: 'filter'),
+      ),
+    ).thenAnswer(
+      (_) async => const MediaPage(
+        items: [
+          MediaItem(
+            id: 30,
+            type: MediaType.movie,
+            title: 'Indian title',
+            posterPath: '/p.jpg',
+          ),
+        ],
+        page: 1,
+        totalPages: 1,
+      ),
+    );
   }
 
   group('HomeBloc', () {
@@ -58,7 +81,12 @@ void main() {
       act: (bloc) => bloc.add(const HomeRequested()),
       verify: (bloc) {
         expect(bloc.state.status, HomeStatus.ready);
-        expect(bloc.state.rails, hasLength(6));
+        expect(bloc.state.rails, hasLength(8));
+        // "See all" opens the very filter the Indian rail was loaded with.
+        final indian = bloc.state.rails.firstWhere(
+          (r) => r.title.startsWith('Latest Bollywood'),
+        );
+        expect(indian.seeAll, startsWith('/movies?country=IN'));
         expect(bloc.state.spotlight, hasLength(2));
         expect(bloc.state.featured?.id, 1);
       },

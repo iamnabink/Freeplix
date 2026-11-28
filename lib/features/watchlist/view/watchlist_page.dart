@@ -81,7 +81,7 @@ class WatchlistPage extends StatelessWidget {
                 sliver: MediaGridSliver(
                   items: state.items,
                   onSelect: (item) =>
-                      context.go('/title/${item.type.wire}/${item.id}'),
+                      context.push('/title/${item.type.wire}/${item.id}'),
                 ),
               ),
             const SliverAppFooter(),

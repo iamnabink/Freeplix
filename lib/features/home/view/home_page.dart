@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freeplix/core/theme/app_spacing.dart';
@@ -64,6 +66,8 @@ class HomeView extends StatelessWidget {
             const SliverToBoxAdapter(child: TopTenRow()),
             const SliverToBoxAdapter(child: UpcomingRow()),
             const SliverToBoxAdapter(child: RecommendedRow()),
+            const SliverToBoxAdapter(child: TopTenRow.netflix()),
+            const SliverToBoxAdapter(child: TopTenRow.primeVideo()),
             SliverPadding(
               padding: const EdgeInsets.only(top: Insets.xl),
               sliver: SliverList.separated(
@@ -78,7 +82,7 @@ class HomeView extends StatelessWidget {
                       isLoading: isLoading,
                       onSeeAll: rail?.seeAll == null
                           ? null
-                          : () => context.go(rail!.seeAll!),
+                          : () => context.push(rail!.seeAll!),
                       onSelect: (item) => _openTitle(context, item),
                     ),
                   );
@@ -110,9 +114,9 @@ class _Spotlight extends StatelessWidget {
         onToggleSave: () => context.read<WatchlistCubit>().toggle(item),
         onAdvance: () =>
             context.read<HomeBloc>().add(const HomeSpotlightAdvanced()),
-        onWatch: () => context.go('/watch/${item.type.wire}/${item.id}'),
+        onWatch: () => context.push('/watch/${item.type.wire}/${item.id}'),
         onTrailer: () =>
-            context.go('/watch/${item.type.wire}/${item.id}?trailer=1'),
+            context.push('/watch/${item.type.wire}/${item.id}?trailer=1'),
         onDetails: () => _openTitle(context, item),
       ),
     );
@@ -120,5 +124,5 @@ class _Spotlight extends StatelessWidget {
 }
 
 void _openTitle(BuildContext context, MediaItem item) {
-  context.go('/title/${item.type.wire}/${item.id}');
+  unawaited(context.push('/title/${item.type.wire}/${item.id}'));
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,7 +33,7 @@ Future<void> openSearchOverlay(BuildContext context) {
         child: _SearchOverlay(
           onSelect: (item) {
             Navigator.of(dialogContext).pop();
-            router.go('/title/${item.type.wire}/${item.id}');
+            unawaited(router.push('/title/${item.type.wire}/${item.id}'));
           },
         ),
       );

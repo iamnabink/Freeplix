@@ -135,6 +135,33 @@ class MediaFilter extends Equatable {
     this.sort = SortOption.popular,
   });
 
+  /// Reads back what [toParams] wrote. Unknown or malformed values are
+  /// ignored rather than failing the page.
+  factory MediaFilter.fromParams(Map<String, String> p) {
+    final providerId = int.tryParse(p['provider'] ?? '');
+    return MediaFilter(
+      genreIds: {
+        for (final raw in (p['genre'] ?? '').split(','))
+          ?int.tryParse(raw.trim()),
+      },
+      language: p['lang'],
+      country: p['country'],
+      provider: providerId == null
+          ? null
+          : WatchProviderRef(
+              id: providerId,
+              name: p['providerName'] ?? 'Streaming',
+            ),
+      watchRegion: p['region'] ?? 'US',
+      minRating: double.tryParse(p['rating'] ?? ''),
+      yearFrom: int.tryParse(p['from'] ?? ''),
+      yearTo: int.tryParse(p['to'] ?? ''),
+      sort:
+          SortOption.values.where((s) => s.name == p['sort']).firstOrNull ??
+          SortOption.popular,
+    );
+  }
+
   final Set<int> genreIds;
 
   /// TMDB honours `with_cast` on /discover/movie only — it silently ignores
@@ -193,7 +220,13 @@ class MediaFilter extends Equatable {
       'include_adult': false,
       // Without a vote floor, obscure entries with a single 10/10 vote
       // dominate any rating-based ordering.
-      'vote_count.gte': sort == SortOption.rated ? 200 : 50,
+      // Popularity already pushes noise down, and a high floor would hide
+      // fresh regional releases that haven't gathered votes yet.
+      'vote_count.gte': switch (sort) {
+        SortOption.rated => 200,
+        SortOption.popular => 10,
+        _ => 50,
+      },
       if (genreIds.isNotEmpty) 'with_genres': genreIds.join(','),
       // `with_people` matches a person's cast *or* crew credits, so this same
       // filter carries a tapped director or writer, not just actors.
@@ -247,6 +280,29 @@ class MediaFilter extends Equatable {
       sort: sort ?? this.sort,
     );
   }
+
+  /// The parts of a filter that travel in a browse URL, so a "See all" link
+  /// or the Films/Series switch lands on exactly the same narrowing.
+  Map<String, String> toParams() => {
+    if (genreIds.isNotEmpty) 'genre': genreIds.join(','),
+    'lang': ?language,
+    'country': ?country,
+    if (provider != null) ...{
+      'provider': '${provider!.id}',
+      'providerName': provider!.name,
+      'region': watchRegion,
+    },
+    if (minRating != null) 'rating': minRating!.toStringAsFixed(0),
+    if (yearFrom != null) 'from': '$yearFrom',
+    if (yearTo != null) 'to': '$yearTo',
+    if (sort != SortOption.popular) 'sort': sort.name,
+  };
+
+  /// The browse page showing this filter for [type].
+  String browseLocation(MediaType type) => Uri(
+    path: type == MediaType.tv ? '/series' : '/movies',
+    queryParameters: toParams().isEmpty ? null : toParams(),
+  ).toString();
 
   MediaFilter cleared() => MediaFilter(sort: sort, watchRegion: watchRegion);
 

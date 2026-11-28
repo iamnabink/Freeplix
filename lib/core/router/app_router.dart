@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_type.dart';
 import 'package:freeplix/features/browse/view/browse_page.dart';
 import 'package:freeplix/features/details/view/details_page.dart';
@@ -13,6 +14,11 @@ import 'package:go_router/go_router.dart';
 /// URL-first routing, because Freeplix is a web app before it is anything
 /// else: every title has an address you can paste to someone.
 GoRouter createRouter() {
+  // Titles open with `push`, so the page underneath stays mounted and Back
+  // returns to it exactly as it was — scroll position, loaded rows and all.
+  // Every route here is deep-linkable, so the address bar can safely show
+  // the pushed page.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
     initialLocation: '/',
     errorBuilder: (context, state) => const NotFoundPage(),
@@ -30,7 +36,7 @@ GoRouter createRouter() {
               state,
               BrowsePage(
                 type: MediaType.movie,
-                genreId: _intParam(state.uri.queryParameters['genre']),
+                filter: MediaFilter.fromParams(state.uri.queryParameters),
                 castId: _intParam(state.uri.queryParameters['cast']),
                 castName: state.uri.queryParameters['name'],
               ),
@@ -42,7 +48,7 @@ GoRouter createRouter() {
               state,
               BrowsePage(
                 type: MediaType.tv,
-                genreId: _intParam(state.uri.queryParameters['genre']),
+                filter: MediaFilter.fromParams(state.uri.queryParameters),
               ),
             ),
           ),

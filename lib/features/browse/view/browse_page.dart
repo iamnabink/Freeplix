@@ -23,14 +23,17 @@ import 'package:go_router/go_router.dart';
 class BrowsePage extends StatelessWidget {
   const BrowsePage({
     required this.type,
-    this.genreId,
+    this.filter = const MediaFilter(),
     this.castId,
     this.castName,
     super.key,
   });
 
   final MediaType type;
-  final int? genreId;
+
+  /// Where the page starts — from the URL, so "See all" links and shared
+  /// addresses open on the same narrowing.
+  final MediaFilter filter;
 
   /// Set when a cast member or film-maker was tapped on a details page.
   final int? castId;
@@ -42,12 +45,12 @@ class BrowsePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      key: ValueKey('browse-${type.wire}-$genreId-$castId'),
+      key: ValueKey('browse-${type.wire}-${filter.toParams()}-$castId'),
       create: (context) {
         final cubit = BrowseCubit(
           repository: context.read<TmdbRepository>(),
           type: type,
-          initialFilter: MediaFilter(genreIds: {?genreId}),
+          initialFilter: filter,
           initialCastId: castId,
           initialCastName: castName,
         );
@@ -93,7 +96,7 @@ class BrowseView extends StatelessWidget {
                   : MediaGridSliver(
                       items: state.items,
                       onSelect: (item) =>
-                          context.go('/title/${item.type.wire}/${item.id}'),
+                          context.push('/title/${item.type.wire}/${item.id}'),
                     ),
             ),
             if (!state.isBusy && state.items.isEmpty)
@@ -146,9 +149,11 @@ class _Header extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                state.filter.matchingIndustry == null
-                    ? heading
-                    : '${state.filter.matchingIndustry} $heading',
+                switch (state.filter.matchingIndustry ??
+                    state.filter.provider?.name) {
+                  null => heading,
+                  final prefix => '$prefix $heading',
+                },
                 style: AppTypography.displayStyle(size: isCompact ? 34 : 46),
               ),
             ),
@@ -156,11 +161,50 @@ class _Header extends StatelessWidget {
             _FilterButton(state: state, type: type),
           ],
         ),
+        const SizedBox(height: Insets.sm),
+        _TypeSwitch(type: type, filter: state.filter),
         const SizedBox(height: Insets.md),
         _DiscoveryPresets(state: state),
         _ActiveFilters(state: state),
         _ResultCount(state: state),
         const SizedBox(height: Insets.xl),
+      ],
+    );
+  }
+}
+
+String _yearLabel(int from, int? to) {
+  if (to == null || to == from) return '$from';
+  if (from % 10 == 0 && to == from + 9) return '${from}s';
+  return '$from–$to';
+}
+
+/// Films ⇄ Series without losing the filter — a Netflix "See all" can show
+/// its series too.
+class _TypeSwitch extends StatelessWidget {
+  const _TypeSwitch({required this.type, required this.filter});
+
+  final MediaType type;
+  final MediaFilter filter;
+
+  @override
+  Widget build(BuildContext context) {
+    // Cast filtering only works for films (see MediaFilter.cast), so it
+    // doesn't carry across.
+    return Wrap(
+      spacing: Insets.xs,
+      children: [
+        for (final (option, label) in [
+          (MediaType.movie, 'Films'),
+          (MediaType.tv, 'Series'),
+        ])
+          ChoiceChip(
+            label: Text(label),
+            selected: type == option,
+            onSelected: type == option
+                ? null
+                : (_) => context.replace(filter.browseLocation(option)),
+          ),
       ],
     );
   }
@@ -272,6 +316,12 @@ class _ActiveFilters extends StatelessWidget {
               onRemove: () =>
                   cubit.applyFilter(filter.copyWith(country: () => null)),
             ),
+          if (filter.provider != null)
+            ActiveFilterChip(
+              label: filter.provider!.name,
+              onRemove: () =>
+                  cubit.applyFilter(filter.copyWith(provider: () => null)),
+            ),
           if (filter.minRating != null)
             ActiveFilterChip(
               label: '${filter.minRating!.toStringAsFixed(0)}+ rating',
@@ -280,7 +330,7 @@ class _ActiveFilters extends StatelessWidget {
             ),
           if (filter.yearFrom != null)
             ActiveFilterChip(
-              label: '${filter.yearFrom}s',
+              label: _yearLabel(filter.yearFrom!, filter.yearTo),
               onRemove: () => cubit.applyFilter(
                 filter.copyWith(yearFrom: () => null, yearTo: () => null),
               ),
