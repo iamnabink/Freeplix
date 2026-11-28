@@ -116,7 +116,7 @@ class _UpcomingCard extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () =>
-            context.go('/title/${entry.item.type.wire}/${entry.item.id}'),
+            context.push('/title/${entry.item.type.wire}/${entry.item.id}'),
         child: SizedBox(
           width: _width,
           child: Column(

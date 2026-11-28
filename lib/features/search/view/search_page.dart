@@ -164,7 +164,7 @@ class _Results extends StatelessWidget {
             sliver: MediaGridSliver(
               items: state.results,
               onSelect: (item) =>
-                  context.go('/title/${item.type.wire}/${item.id}'),
+                  context.push('/title/${item.type.wire}/${item.id}'),
             ),
           ),
         };

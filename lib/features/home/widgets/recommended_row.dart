@@ -36,7 +36,7 @@ class RecommendedRow extends HookWidget {
       child: MediaRow(
         title: 'Because you added ${seed.title}',
         items: items,
-        onSelect: (item) => context.go('/title/${item.type.wire}/${item.id}'),
+        onSelect: (item) => context.push('/title/${item.type.wire}/${item.id}'),
       ),
     );
   }

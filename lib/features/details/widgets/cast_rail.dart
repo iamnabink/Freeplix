@@ -49,7 +49,7 @@ class _CastCard extends HookWidget {
         onEnter: (_) => hovered.value = true,
         onExit: (_) => hovered.value = false,
         child: GestureDetector(
-          onTap: () => context.go('/movies?cast=${member.id}'),
+          onTap: () => context.push('/movies?cast=${member.id}'),
           child: SizedBox(
             width: 108,
             child: Column(

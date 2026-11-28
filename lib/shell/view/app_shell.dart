@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -254,7 +256,7 @@ class _SurpriseButton extends HookWidget {
       try {
         final pick = await repository.surprise(genreIds: genreIds);
         if (pick != null) {
-          router.go('/title/${pick.type.wire}/${pick.id}');
+          unawaited(router.push('/title/${pick.type.wire}/${pick.id}'));
         } else {
           messenger.showSnackBar(
             const SnackBar(

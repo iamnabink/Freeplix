@@ -226,9 +226,9 @@ class _PlayerBar extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: 'Back to details',
-                onPressed: () => context.go(
-                  '/title/${detail.type.wire}/${detail.id}',
-                ),
+                onPressed: () => context.canPop()
+                    ? context.pop()
+                    : context.go('/title/${detail.type.wire}/${detail.id}'),
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 color: AppColors.screen,
               ),

@@ -88,7 +88,7 @@ class _ResumeCard extends HookWidget {
       onEnter: (_) => hovered.value = true,
       onExit: (_) => hovered.value = false,
       child: GestureDetector(
-        onTap: () => context.go(entry.watchRoute),
+        onTap: () => context.push(entry.watchRoute),
         child: SizedBox(
           width: ContinueWatchingRow._cardWidth,
           child: Column(

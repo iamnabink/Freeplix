@@ -83,6 +83,41 @@ class TmdbRepository {
   Future<MediaPage> series(SeriesFeed feed, {int page = 1}) =>
       _page('/tv/${feed.path}', page: page, fallbackType: MediaType.tv);
 
+  /// The ten most popular titles matching [filter] — films and series
+  /// together, ranked by TMDB's live popularity. Used for the per-service
+  /// Top 10s: TMDB has no official Netflix or Prime chart, so this ranks what
+  /// the service carries instead. Same query as the browse page's "See all".
+  Future<List<MediaItem>> topTen(MediaFilter filter) async {
+    Future<List<(double, MediaItem)>> fetch(MediaType type) async {
+      final json = await _client.get(
+        '/discover/${type.wire}',
+        query: {'page': 1, ...filter.toQuery(type)},
+      );
+      return (json['results'] as List<dynamic>?)
+              ?.whereType<Map<String, dynamic>>()
+              .map(
+                (e) => (
+                  (e['popularity'] as num?)?.toDouble() ?? 0,
+                  MediaItem.fromJson(e, fallbackType: type),
+                ),
+              )
+              .toList() ??
+          const [];
+    }
+
+    final results = await Future.wait([
+      fetch(MediaType.movie),
+      fetch(MediaType.tv),
+    ]);
+    final ranked = [...results[0], ...results[1]]
+      ..sort((a, b) => b.$1.compareTo(a.$1));
+    return ranked
+        .map((e) => e.$2)
+        .where((e) => e.posterPath != null)
+        .take(10)
+        .toList();
+  }
+
   Future<MediaPage> search(String query, {int page = 1}) async {
     if (query.trim().isEmpty) return const MediaPage.empty();
     final result = await _page(

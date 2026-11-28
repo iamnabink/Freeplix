@@ -7,7 +7,10 @@ import 'package:freeplix/core/theme/app_typography.dart';
 import 'package:freeplix/core/widgets/meta_bar.dart';
 import 'package:freeplix/core/widgets/net_image.dart';
 import 'package:freeplix/core/widgets/sprocket_rail.dart';
+import 'package:freeplix/data/models/discovery_refs.dart';
+import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_item.dart';
+import 'package:freeplix/data/models/media_type.dart';
 import 'package:freeplix/data/repositories/tmdb_repository.dart';
 import 'package:freeplix/features/watchlist/bloc/watched_cubit.dart';
 import 'package:freeplix/shell/view/page_padding.dart';
@@ -16,7 +19,27 @@ import 'package:go_router/go_router.dart';
 /// The day's ten most trending titles, ranked — each poster rides in front of
 /// a big ghosted numeral, the way a chart should read at a glance.
 class TopTenRow extends HookWidget {
-  const TopTenRow({super.key});
+  /// The day's trending chart. No browse equivalent, so no "See all".
+  const TopTenRow({super.key}) : title = 'Top 10 today', filter = null;
+
+  /// Ten most popular on Netflix right now.
+  const TopTenRow.netflix({super.key})
+    : title = 'Top 10 on Netflix',
+      filter = const MediaFilter(
+        provider: WatchProviderRef(id: 8, name: 'Netflix'),
+      );
+
+  /// Ten most popular on Prime Video right now.
+  const TopTenRow.primeVideo({super.key})
+    : title = 'Top 10 on Prime Video',
+      filter = const MediaFilter(
+        provider: WatchProviderRef(id: 9, name: 'Prime Video'),
+      );
+
+  final String title;
+
+  /// What the chart ranks; "See all" opens the same filter in Browse.
+  final MediaFilter? filter;
 
   static const double _posterWidth = 132;
   static const double _posterHeight = _posterWidth * 1.5;
@@ -24,14 +47,15 @@ class TopTenRow extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final repository = context.read<TmdbRepository>();
-    final future = useMemoized(() => repository.trending(window: 'day'));
+    final future = useMemoized(() async {
+      final f = filter;
+      if (f == null) return (await repository.trending(window: 'day')).items;
+      return repository.topTen(f);
+    }, [title]);
     final snapshot = useFuture(future);
 
     final items =
-        snapshot.data?.items
-            .where((e) => e.posterPath != null)
-            .take(10)
-            .toList() ??
+        snapshot.data?.where((e) => e.posterPath != null).take(10).toList() ??
         const <MediaItem>[];
     if (items.length < 5) return const SizedBox.shrink();
 
@@ -45,9 +69,27 @@ class TopTenRow extends HookWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Top 10 today',
-              style: Theme.of(context).textTheme.headlineSmall,
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (filter != null) ...[
+                  const SizedBox(width: Insets.sm),
+                  TextButton(
+                    // Charts mix films and series; Browse opens on films and
+                    // its Films/Series switch keeps the filter.
+                    onPressed: () => context.push(
+                      filter!.browseLocation(MediaType.movie),
+                    ),
+                    child: const Text('See all'),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: Insets.sm),
             SprocketRail(lit: hovered.value),
@@ -66,7 +108,7 @@ class TopTenRow extends HookWidget {
                   item: items[index],
                   posterWidth: _posterWidth,
                   posterHeight: _posterHeight,
-                  onTap: () => context.go(
+                  onTap: () => context.push(
                     '/title/${items[index].type.wire}/${items[index].id}',
                   ),
                 ),

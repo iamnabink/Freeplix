@@ -98,7 +98,7 @@ class DetailsView extends StatelessWidget {
                         MediaRow(
                           title: 'More like this',
                           items: detail.similar,
-                          onSelect: (item) => context.go(
+                          onSelect: (item) => context.push(
                             '/title/${item.type.wire}/${item.id}',
                           ),
                         ),
@@ -158,6 +158,7 @@ class _Banner extends StatelessWidget {
               PagePadding(child: _Headline(detail: detail)),
             ],
           ),
+          const _BackButton(),
         ],
       );
     }
@@ -200,7 +201,40 @@ class _Banner extends StatelessWidget {
             ),
           ),
         ),
+        const _BackButton(),
       ],
+    );
+  }
+}
+
+/// Sits just under the shell header, over the top-left of the backdrop.
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: ShellChrome.of(context) + Insets.md,
+      left: 0,
+      child: PagePadding(
+        child: Tooltip(
+          message: 'Back',
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              // Pops back to the page underneath, untouched. Opened from a
+              // shared link there is nothing underneath, so go Home.
+              onTap: () => context.canPop() ? context.pop() : context.go('/'),
+              child: const Padding(
+                padding: EdgeInsets.all(10),
+                child: Icon(Icons.arrow_back, color: Colors.white, size: 22),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -299,7 +333,7 @@ class _Headline extends StatelessWidget {
                   for (final genre in detail.genres.take(4))
                     _GenreTag(
                       label: genre.name,
-                      onTap: () => context.go(
+                      onTap: () => context.push(
                         '/${detail.type == MediaType.movie ? 'movies' : 'series'}'
                         '?genre=${genre.id}',
                       ),
@@ -384,7 +418,7 @@ class _PersonLink extends StatelessWidget {
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
-            onTap: () => context.go(
+            onTap: () => context.push(
               '/movies?cast=${person.id}'
               '&name=${Uri.encodeQueryComponent(person.name)}',
             ),
@@ -420,7 +454,7 @@ class _Actions extends StatelessWidget {
           runSpacing: Insets.sm,
           children: [
             FilledButton.icon(
-              onPressed: () => context.go(
+              onPressed: () => context.push(
                 '/watch/${detail.type.wire}/${detail.id}',
               ),
               icon: const Icon(Icons.play_arrow_rounded, size: 22),
@@ -429,7 +463,7 @@ class _Actions extends StatelessWidget {
             // Its own action, not a fallback hiding behind Watch.
             if (detail.trailer != null)
               OutlinedButton.icon(
-                onPressed: () => context.go(
+                onPressed: () => context.push(
                   '/watch/${detail.type.wire}/${detail.id}?trailer=1',
                 ),
                 icon: const Icon(Icons.movie_creation_outlined, size: 19),
@@ -507,7 +541,7 @@ class _CollectionRow extends HookWidget {
     return MediaRow(
       title: collection.name,
       items: parts,
-      onSelect: (item) => context.go('/title/${item.type.wire}/${item.id}'),
+      onSelect: (item) => context.push('/title/${item.type.wire}/${item.id}'),
     );
   }
 }
@@ -568,7 +602,7 @@ class _Episodes extends StatelessWidget {
         EpisodeList(
           episodes: state.episodes,
           isLoading: state.isLoadingEpisodes,
-          onPlay: (episode) => context.go(
+          onPlay: (episode) => context.push(
             '/watch/tv/${detail.id}'
             '?s=${episode.seasonNumber}&e=${episode.episodeNumber}',
           ),

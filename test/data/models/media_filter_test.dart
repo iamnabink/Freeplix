@@ -53,7 +53,31 @@ void main() {
       final byPopularity = const MediaFilter().toQuery(MediaType.movie);
 
       expect(byRating['vote_count.gte'], 200);
-      expect(byPopularity['vote_count.gte'], 50);
+      // Popularity ordering keeps a low floor so fresh releases still show.
+      expect(byPopularity['vote_count.gte'], 10);
+    });
+  });
+
+  group('MediaFilter URL params', () {
+    test('survive a round trip through a browse link', () {
+      const filter = MediaFilter(
+        genreIds: {18, 35},
+        country: 'IN',
+        language: 'hi',
+        provider: WatchProviderRef(id: 8, name: 'Netflix'),
+        yearFrom: 2026,
+        yearTo: 2026,
+        sort: SortOption.rated,
+      );
+      final location = filter.browseLocation(MediaType.tv);
+      final uri = Uri.parse(location);
+
+      expect(uri.path, '/series');
+      expect(MediaFilter.fromParams(uri.queryParameters), filter);
+    });
+
+    test('an empty filter links to the bare browse page', () {
+      expect(const MediaFilter().browseLocation(MediaType.movie), '/movies');
     });
   });
 
