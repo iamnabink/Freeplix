@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:freeplix/core/theme/app_spacing.dart';
 import 'package:freeplix/core/widgets/media_row.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/media_item.dart';
 import 'package:freeplix/data/repositories/tmdb_repository.dart';
 import 'package:freeplix/features/watchlist/bloc/watchlist_cubit.dart';
@@ -36,6 +37,13 @@ class RecommendedRow extends HookWidget {
       child: MediaRow(
         title: 'Because you added ${seed.title}',
         items: items,
+        onSeeAll: () => context.push(
+          BrowseFeed.recommended.location(
+            seed.type,
+            seedId: seed.id,
+            seedName: seed.title,
+          ),
+        ),
         onSelect: (item) => context.push('/title/${item.type.wire}/${item.id}'),
       ),
     );

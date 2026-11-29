@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_type.dart';
 import 'package:freeplix/features/browse/view/browse_page.dart';
@@ -39,6 +40,9 @@ GoRouter createRouter() {
                 filter: MediaFilter.fromParams(state.uri.queryParameters),
                 castId: _intParam(state.uri.queryParameters['cast']),
                 castName: state.uri.queryParameters['name'],
+                feed: BrowseFeed.fromWire(state.uri.queryParameters['feed']),
+                seedId: _intParam(state.uri.queryParameters['seed']),
+                seedName: state.uri.queryParameters['seedName'],
               ),
             ),
           ),
@@ -49,6 +53,9 @@ GoRouter createRouter() {
               BrowsePage(
                 type: MediaType.tv,
                 filter: MediaFilter.fromParams(state.uri.queryParameters),
+                feed: BrowseFeed.fromWire(state.uri.queryParameters['feed']),
+                seedId: _intParam(state.uri.queryParameters['seed']),
+                seedName: state.uri.queryParameters['seedName'],
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:freeplix/core/network/api_exception.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_item.dart';
 import 'package:freeplix/data/models/media_type.dart';
@@ -56,7 +57,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
               .take(6)
               .toList(),
           rails: [
-            HomeRail(title: 'Trending this week', items: trending),
+            HomeRail(
+              title: 'Trending this week',
+              items: trending,
+              seeAll: BrowseFeed.trending.location(MediaType.movie),
+            ),
             ..._railIfAny(
               'Latest Bollywood & Indian films',
               results[6].items,
@@ -70,7 +75,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             HomeRail(
               title: 'In theatres now',
               items: results[1].items,
-              seeAll: '/movies',
+              seeAll: BrowseFeed.nowPlaying.location(MediaType.movie),
             ),
             HomeRail(
               title: 'Popular series',
@@ -84,8 +89,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
                 sort: SortOption.rated,
               ).browseLocation(MediaType.movie),
             ),
-            HomeRail(title: 'On the air', items: results[4].items),
-            HomeRail(title: 'Coming soon', items: results[5].items),
+            HomeRail(
+              title: 'On the air',
+              items: results[4].items,
+              seeAll: BrowseFeed.onTheAir.location(MediaType.tv),
+            ),
+            HomeRail(
+              title: 'Coming soon',
+              items: results[5].items,
+              seeAll: BrowseFeed.upcoming.location(MediaType.movie),
+            ),
           ],
         ),
       );

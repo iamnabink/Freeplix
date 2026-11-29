@@ -8,6 +8,7 @@ import 'package:freeplix/core/theme/app_typography.dart';
 import 'package:freeplix/core/widgets/media_grid.dart';
 import 'package:freeplix/core/widgets/meta_bar.dart';
 import 'package:freeplix/core/widgets/state_views.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/discovery_refs.dart';
 import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_type.dart';
@@ -26,6 +27,9 @@ class BrowsePage extends StatelessWidget {
     this.filter = const MediaFilter(),
     this.castId,
     this.castName,
+    this.feed,
+    this.seedId,
+    this.seedName,
     super.key,
   });
 
@@ -42,10 +46,27 @@ class BrowsePage extends StatelessWidget {
   /// of waiting on a lookup (and instead of the nearest keyword).
   final String? castName;
 
+  /// A ready-made list instead of a filter — see [BrowseFeed]. A feed this
+  /// type doesn't have (series "in theatres") falls back to plain browsing.
+  final BrowseFeed? feed;
+  final int? seedId;
+  final String? seedName;
+
+  BrowseFeed? get _feed => feed != null && feed!.supports(type) ? feed : null;
+
+  String? get _feedTitle => switch (_feed) {
+    null => null,
+    BrowseFeed.recommended when seedName != null =>
+      'Because you added $seedName',
+    final f => f.title,
+  };
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      key: ValueKey('browse-${type.wire}-${filter.toParams()}-$castId'),
+      key: ValueKey(
+        'browse-${type.wire}-${filter.toParams()}-$castId-${feed?.wire}-$seedId',
+      ),
       create: (context) {
         final cubit = BrowseCubit(
           repository: context.read<TmdbRepository>(),
@@ -53,19 +74,24 @@ class BrowsePage extends StatelessWidget {
           initialFilter: filter,
           initialCastId: castId,
           initialCastName: castName,
+          feed: _feed,
+          seedId: seedId,
         );
         unawaited(cubit.start());
         return cubit;
       },
-      child: BrowseView(type: type),
+      child: BrowseView(type: type, feedTitle: _feedTitle),
     );
   }
 }
 
 class BrowseView extends StatelessWidget {
-  const BrowseView({required this.type, super.key});
+  const BrowseView({required this.type, this.feedTitle, super.key});
 
   final MediaType type;
+
+  /// Set when showing a ready-made list; filters don't apply to those.
+  final String? feedTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +112,13 @@ class BrowseView extends StatelessWidget {
           slivers: [
             SliverToBoxAdapter(
               child: PagePadding(
-                child: _Header(type: type, state: state),
+                child: feedTitle == null
+                    ? _Header(type: type, state: state)
+                    : _FeedHeader(
+                        type: type,
+                        title: feedTitle!,
+                        state: state,
+                      ),
               ),
             ),
             SliverPadding(
@@ -99,7 +131,14 @@ class BrowseView extends StatelessWidget {
                           context.push('/title/${item.type.wire}/${item.id}'),
                     ),
             ),
-            if (!state.isBusy && state.items.isEmpty)
+            if (!state.isBusy && state.items.isEmpty && feedTitle != null)
+              const SliverToBoxAdapter(
+                child: EmptyView(
+                  eyebrow: 'Nothing here',
+                  message: 'TMDB has nothing in this list right now.',
+                ),
+              )
+            else if (!state.isBusy && state.items.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyView(
                   eyebrow: 'No matches',
@@ -205,6 +244,64 @@ class _TypeSwitch extends StatelessWidget {
                 ? null
                 : (_) => context.replace(filter.browseLocation(option)),
           ),
+      ],
+    );
+  }
+}
+
+/// The header for a ready-made list: its name, Films/Series where TMDB has
+/// the list for both, and the count. No filters — they don't apply.
+class _FeedHeader extends StatelessWidget {
+  const _FeedHeader({
+    required this.type,
+    required this.title,
+    required this.state,
+  });
+
+  final MediaType type;
+  final String title;
+  final BrowseState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompact = MediaQuery.sizeOf(context).width < Breakpoints.compact;
+    final feed = context.read<BrowseCubit>().feed!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(height: ShellChrome.of(context) + Insets.lg),
+        Eyebrow(type == MediaType.movie ? 'Films' : 'Series'),
+        const SizedBox(height: Insets.xs),
+        Text(
+          title,
+          style: AppTypography.displayStyle(size: isCompact ? 34 : 46),
+        ),
+        if (feed.spansBothTypes) ...[
+          const SizedBox(height: Insets.sm),
+          Wrap(
+            spacing: Insets.xs,
+            children: [
+              for (final (option, label) in [
+                (MediaType.movie, 'Films'),
+                (MediaType.tv, 'Series'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: type == option,
+                  onSelected: type == option
+                      ? null
+                      : (_) => context.replace(feed.location(option)),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: Insets.md),
+        if (!state.isBusy && state.items.isNotEmpty)
+          MetaBar(
+            entries: ['Showing ${state.items.length} of ${state.totalResults}'],
+          ),
+        const SizedBox(height: Insets.xl),
       ],
     );
   }
