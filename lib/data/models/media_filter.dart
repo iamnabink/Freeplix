@@ -224,7 +224,8 @@ class MediaFilter extends Equatable {
       // fresh regional releases that haven't gathered votes yet.
       'vote_count.gte': switch (sort) {
         SortOption.rated => 200,
-        SortOption.popular => 10,
+        // Newest-first likewise: this week's releases haven't been voted on.
+        SortOption.popular || SortOption.newest => 10,
         _ => 50,
       },
       if (genreIds.isNotEmpty) 'with_genres': genreIds.join(','),
@@ -245,7 +246,12 @@ class MediaFilter extends Equatable {
       if (country != null) 'with_origin_country': country,
       if (minRating != null) 'vote_average.gte': minRating,
       if (yearFrom != null) '$dateField.gte': '$yearFrom-01-01',
-      if (yearTo != null) '$dateField.lte': '$yearTo-12-31',
+      if (yearTo != null)
+        '$dateField.lte': '$yearTo-12-31'
+      // Newest-first would otherwise open on announced titles that aren't
+      // out yet; start from today and go back.
+      else if (sort == SortOption.newest)
+        '$dateField.lte': _today(),
     };
   }
 
@@ -322,4 +328,10 @@ class MediaFilter extends Equatable {
     yearTo,
     sort,
   ];
+}
+
+String _today() {
+  final d = DateTime.now();
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}'
+      '-${d.day.toString().padLeft(2, '0')}';
 }

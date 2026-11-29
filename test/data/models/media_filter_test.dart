@@ -58,6 +58,31 @@ void main() {
     });
   });
 
+  group('MediaFilter newest first', () {
+    test('starts from today, not from announced titles', () {
+      final query = const MediaFilter(
+        sort: SortOption.newest,
+      ).toQuery(MediaType.movie);
+      final today = DateTime.now();
+
+      expect(query['sort_by'], 'primary_release_date.desc');
+      expect(
+        DateTime.parse(query['primary_release_date.lte'] as String),
+        DateTime(today.year, today.month, today.day),
+      );
+      expect(query['vote_count.gte'], 10);
+    });
+
+    test('an explicit year range still wins', () {
+      final query = const MediaFilter(
+        sort: SortOption.newest,
+        yearTo: 2020,
+      ).toQuery(MediaType.tv);
+
+      expect(query['first_air_date.lte'], '2020-12-31');
+    });
+  });
+
   group('MediaFilter URL params', () {
     test('survive a round trip through a browse link', () {
       const filter = MediaFilter(

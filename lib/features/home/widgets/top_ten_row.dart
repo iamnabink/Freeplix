@@ -81,10 +81,13 @@ class TopTenRow extends HookWidget {
                 if (filter != null) ...[
                   const SizedBox(width: Insets.sm),
                   TextButton(
-                    // Charts mix films and series; Browse opens on films and
-                    // its Films/Series switch keeps the filter.
+                    // The full catalogue reads newest first, back through
+                    // older titles. Charts mix films and series; Browse opens
+                    // on films and its Films/Series switch keeps the filter.
                     onPressed: () => context.push(
-                      filter!.browseLocation(MediaType.movie),
+                      filter!
+                          .copyWith(sort: SortOption.newest)
+                          .browseLocation(MediaType.movie),
                     ),
                     child: const Text('See all'),
                   ),
