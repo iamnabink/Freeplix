@@ -33,6 +33,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       yearFrom: now.month <= 3 ? now.year - 1 : now.year,
       yearTo: now.year,
     );
+    // Series by what's airing, not when it premiered: a new season of
+    // Panchayat belongs here as much as this year's debuts, and premieres
+    // alone left the row with a handful of titles.
+    const latestIndianSeries = MediaFilter(
+      country: 'IN',
+      airedWithinDays: 180,
+    );
 
     try {
       // One round trip per rail, all in flight together.
@@ -44,7 +51,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         _repository.series(SeriesFeed.onTheAir),
         _repository.movies(MovieFeed.upcoming),
         _repository.discover(MediaType.movie, filter: latestIndian),
-        _repository.discover(MediaType.tv, filter: latestIndian),
+        _repository.discover(MediaType.tv, filter: latestIndianSeries),
       ]);
 
       final trending = results[0].items;
@@ -70,7 +77,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             ..._railIfAny(
               'Latest Indian series',
               results[7].items,
-              seeAll: latestIndian.browseLocation(MediaType.tv),
+              seeAll: latestIndianSeries.browseLocation(MediaType.tv),
             ),
             HomeRail(
               title: 'In theatres now',

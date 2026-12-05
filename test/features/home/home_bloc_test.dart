@@ -87,6 +87,11 @@ void main() {
           (r) => r.title.startsWith('Latest Bollywood'),
         );
         expect(indian.seeAll, startsWith('/movies?country=IN'));
+        // Series go by what's airing, so new seasons of older shows count.
+        final series = bloc.state.rails.firstWhere(
+          (r) => r.title == 'Latest Indian series',
+        );
+        expect(series.seeAll, '/series?country=IN&aired=180');
         expect(bloc.state.spotlight, hasLength(2));
         expect(bloc.state.featured?.id, 1);
       },
