@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Which visitors a build lets in.
 ///
@@ -53,27 +52,18 @@ typedef _Provider = ({String url, String? Function(Map<String, dynamic>) read});
 
 /// Finds the visitor's country from their public IP.
 ///
-/// Both services answer over HTTPS with `Access-Control-Allow-Origin: *`, so
-/// they work from the web build. The second is only asked if the first fails.
-/// A found country is cached for [cacheFor] so a reload doesn't spend a
-/// lookup.
+/// Every service answers over HTTPS with `Access-Control-Allow-Origin: *`, so
+/// they work from the web build. All are asked at once and the first usable
+/// answer wins, so one slow or ad-blocked service costs nothing.
+///
+/// Nothing is cached: a visitor who switches VPN is looked up again, rather
+/// than let in on the country they had an hour ago.
 class CountryLookup {
-  CountryLookup({
-    required this._preferences,
-    JsonFetcher? fetch,
-    DateTime Function()? now,
-    this.cacheFor = const Duration(hours: 12),
-  }) : _fetch = fetch ?? _dioFetch,
-       _now = now ?? DateTime.now;
+  CountryLookup({JsonFetcher? fetch}) : _fetch = fetch ?? _dioFetch;
 
-  final SharedPreferences _preferences;
   final JsonFetcher _fetch;
-  final DateTime Function() _now;
-  final Duration cacheFor;
 
-  static const _countryKey = 'geo.country';
-  static const _checkedAtKey = 'geo.checkedAt';
-  static const _timeout = Duration(seconds: 5);
+  static const _timeout = Duration(seconds: 6);
 
   static final List<_Provider> _providers = [
     (
@@ -85,41 +75,44 @@ class CountryLookup {
       url: 'https://api.country.is/',
       read: (json) => json['country'] as String?,
     ),
+    (
+      url: 'https://get.geojs.io/v1/ip/country.json',
+      read: (json) => json['country'] as String?,
+    ),
   ];
 
   /// The two-letter country code, or `null` if no service could say.
-  Future<String?> country() async {
-    final cached = _cached();
-    if (cached != null) return cached;
-
+  Future<String?> country() {
+    // Future.any settles on the first service to *finish*, even if it failed,
+    // so collect answers by hand: the first success wins, and only when every
+    // service has failed is the answer null.
+    final result = Completer<String?>();
+    var failures = 0;
     for (final provider in _providers) {
-      try {
-        final json = await _fetch(provider.url).timeout(_timeout);
-        final code = provider.read(json)?.trim().toUpperCase();
-        if (code != null && code.length == 2) {
-          await _remember(code);
-          return code;
-        }
-      } on Object {
-        // Blocked by an ad blocker, rate limited, offline: try the next one.
-      }
+      _ask(provider)
+          .then(
+            (code) {
+              if (!result.isCompleted) result.complete(code);
+            },
+            onError: (Object _) {
+              failures++;
+              if (failures == _providers.length && !result.isCompleted) {
+                result.complete(null);
+              }
+            },
+          )
+          .ignore();
     }
-    return null;
+    return result.future;
   }
 
-  String? _cached() {
-    final code = _preferences.getString(_countryKey);
-    final checkedAt = _preferences.getInt(_checkedAtKey);
-    if (code == null || checkedAt == null) return null;
-    final age = _now().difference(
-      DateTime.fromMillisecondsSinceEpoch(checkedAt),
-    );
-    return age.isNegative || age > cacheFor ? null : code;
-  }
-
-  Future<void> _remember(String code) async {
-    await _preferences.setString(_countryKey, code);
-    await _preferences.setInt(_checkedAtKey, _now().millisecondsSinceEpoch);
+  Future<String> _ask(_Provider provider) async {
+    final json = await _fetch(provider.url).timeout(_timeout);
+    final code = provider.read(json)?.trim().toUpperCase();
+    if (code == null || code.length != 2) {
+      throw FormatException('No country from ${provider.url}');
+    }
+    return code;
   }
 
   static Future<Map<String, dynamic>> _dioFetch(String url) async {
@@ -131,21 +124,34 @@ class CountryLookup {
   }
 }
 
+enum RegionVerdict {
+  allowed,
+  blocked,
+
+  /// No service could name the country: treated as blocked, with a retry.
+  unknown,
+}
+
 /// Decides whether this visitor gets the app.
 ///
-/// This runs in the visitor's browser, so it is a courtesy gate, not
-/// security: anyone can strip it from the bundle, and a VPN walks past it.
-/// When no service can name the country the visitor is let in, so a Nepali
-/// visitor with an ad blocker isn't locked out.
+/// This runs in the visitor's browser, so it stops casual access, not a
+/// determined one: anyone can strip it from the bundle, and a VPN into an
+/// allowed country walks past it. A visitor whose country can't be found is
+/// kept out, since an ad blocker would otherwise be a way in.
 class RegionGate {
   const RegionGate({required this.policy, required this.lookup});
 
   final RegionPolicy policy;
   final CountryLookup lookup;
 
-  Future<bool> allows() async {
-    if (policy.isOpen) return true;
+  bool get isOpen => policy.isOpen;
+
+  Future<RegionVerdict> check() async {
+    if (policy.isOpen) return RegionVerdict.allowed;
     final country = await lookup.country();
-    return country == null || policy.allows(country);
+    if (country == null) return RegionVerdict.unknown;
+    return policy.allows(country)
+        ? RegionVerdict.allowed
+        : RegionVerdict.blocked;
   }
 }

@@ -279,11 +279,13 @@ Repository variables, on the **Variables** tab of the same page:
 | --- | --- | --- |
 | `FREEPLIX_ALLOWED_REGIONS` | no | Who may open the app: ISO country codes and/or `ASIA`, e.g. `NP` or `ASIA`. Unset lets everyone in |
 
-> The region check looks the visitor's country up from their IP (ipwho.is,
-> falling back to api.country.is) and shows a "not available" page outside
-> the list. It runs in the browser, so it is a courtesy gate: a VPN or an
-> edited bundle gets past it, and a visitor whose lookup fails is let in.
-> For a hard block, put the site behind a host firewall (Cloudflare, Vercel).
+> The region check looks the visitor's country up from their IP on every
+> load (ipwho.is, api.country.is and geojs.io, asked at once) and again when
+> the tab regains focus, and shows a "not available" page outside the list.
+> A visitor whose country can't be found is kept out, with a Try again
+> button. It runs in the browser, so a VPN into an allowed country or an
+> edited bundle still gets past it. For a hard block, put the site behind a
+> host firewall (Cloudflare, Vercel).
 
 > The TMDB key is compiled into the published bundle and is readable by anyone
 > who opens devtools. A repository secret keeps it out of the source and the
