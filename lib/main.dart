@@ -10,9 +10,14 @@ Future<void> main() async {
     final prefs = await SharedPreferences.getInstance();
     final gate = RegionGate(
       policy: RegionPolicy.parse(AppConfig.allowedRegions),
-      lookup: CountryLookup(preferences: prefs),
+      lookup: CountryLookup(),
     );
-    if (!await gate.allows()) return const RegionBlockedApp();
-    return App(preferences: prefs);
+    return RegionGateView(
+      gate: gate,
+      // Decided before the first frame, so a blocked visitor never sees the
+      // app flash up.
+      initial: await gate.check(),
+      child: App(preferences: prefs),
+    );
   });
 }

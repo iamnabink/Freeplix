@@ -1,6 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freeplix/core/geo/region_gate.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+const _ipwho = 'https://ipwho.is/';
+const _countryIs = 'https://api.country.is/';
+const _geojs = 'https://get.geojs.io/v1/ip/country.json';
+
+/// A lookup whose services answer from [answers]; a missing URL fails.
+CountryLookup _lookup(
+  Map<String, Map<String, dynamic>> answers, [
+  List<String>? asked,
+]) => CountryLookup(
+  fetch: (url) async {
+    asked?.add(url);
+    final answer = answers[url];
+    if (answer == null) throw Exception('blocked by an ad blocker');
+    return answer;
+  },
+);
 
 void main() {
   group('RegionPolicy', () {
@@ -31,116 +49,81 @@ void main() {
   });
 
   group('CountryLookup', () {
-    late SharedPreferences prefs;
-    var now = DateTime(2026, 12, 5, 12);
-
-    setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      prefs = await SharedPreferences.getInstance();
-      now = DateTime(2026, 12, 5, 12);
-    });
-
-    CountryLookup lookup(Map<String, Object> answers, List<String> asked) =>
-        CountryLookup(
-          preferences: prefs,
-          now: () => now,
-          fetch: (url) async {
-            asked.add(url);
-            final answer = answers[url];
-            if (answer is Map<String, dynamic>) return answer;
-            throw Exception('unreachable');
-          },
-        );
-
-    test('reads the country from the first service', () async {
+    test('asks every service at once', () async {
       final asked = <String>[];
-      final result = await lookup({
-        'https://ipwho.is/': <String, dynamic>{
-          'success': true,
-          'country_code': 'NP',
-        },
+      final result = await _lookup({
+        _ipwho: {'success': true, 'country_code': 'NP'},
       }, asked).country();
       expect(result, 'NP');
-      expect(asked, ['https://ipwho.is/']);
+      expect(asked, unorderedEquals([_ipwho, _countryIs, _geojs]));
     });
 
-    test('falls back to the second service when the first fails', () async {
-      final asked = <String>[];
-      final result = await lookup({
-        'https://api.country.is/': <String, dynamic>{'country': 'in'},
-      }, asked).country();
-      expect(result, 'IN');
-      expect(asked, hasLength(2));
+    test('any one service answering is enough', () async {
+      expect(
+        await _lookup({
+          _geojs: {'country': 'us'},
+        }).country(),
+        'US',
+      );
     });
 
-    test('treats an unsuccessful answer as a failure', () async {
-      final result = await lookup({
-        'https://ipwho.is/': <String, dynamic>{'success': false},
-        'https://api.country.is/': <String, dynamic>{'country': 'JP'},
-      }, []).country();
-      expect(result, 'JP');
+    test('an unsuccessful answer does not count', () async {
+      expect(
+        await _lookup({
+          _ipwho: {'success': false},
+          _countryIs: {'country': 'JP'},
+        }).country(),
+        'JP',
+      );
+    });
+
+    test('a slow service does not hold up a fast one', () async {
+      final slow = Completer<Map<String, dynamic>>();
+      final lookup = CountryLookup(
+        fetch: (url) =>
+            url == _countryIs ? Future.value({'country': 'NP'}) : slow.future,
+      );
+      expect(await lookup.country(), 'NP');
     });
 
     test('returns null when every service fails', () async {
-      expect(await lookup({}, []).country(), isNull);
+      expect(await _lookup({}).country(), isNull);
     });
 
-    test('caches the country until it goes stale', () async {
-      final answers = <String, Object>{
-        'https://ipwho.is/': <String, dynamic>{
-          'success': true,
-          'country_code': 'NP',
-        },
-      };
-      final asked = <String>[];
-      final subject = lookup(answers, asked);
-
-      await subject.country();
-      now = now.add(const Duration(hours: 11));
-      expect(await subject.country(), 'NP');
-      expect(asked, hasLength(1));
-
-      now = now.add(const Duration(hours: 2));
-      await subject.country();
-      expect(asked, hasLength(2));
+    test('looks the country up again each time', () async {
+      var country = 'NP';
+      final lookup = CountryLookup(
+        fetch: (url) async =>
+            url == _countryIs ? {'country': country} : throw Exception('down'),
+      );
+      expect(await lookup.country(), 'NP');
+      country = 'US'; // The visitor switched VPN.
+      expect(await lookup.country(), 'US');
     });
   });
 
   group('RegionGate', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-
-    Future<bool> allows(String regions, Map<String, dynamic>? answer) async {
-      final prefs = await SharedPreferences.getInstance();
-      return RegionGate(
-        policy: RegionPolicy.parse(regions),
-        lookup: CountryLookup(
-          preferences: prefs,
-          fetch: (url) async =>
-              answer ?? (throw Exception('blocked by an ad blocker')),
-        ),
-      ).allows();
-    }
+    Future<RegionVerdict> check(String regions, String? country) => RegionGate(
+      policy: RegionPolicy.parse(regions),
+      lookup: _lookup({
+        if (country != null) _countryIs: {'country': country},
+      }),
+    ).check();
 
     test('lets everyone in when no regions are set', () async {
-      expect(await allows('', null), isTrue);
+      expect(await check('', null), RegionVerdict.allowed);
     });
 
     test('lets an allowed country in', () async {
-      expect(
-        await allows('NP', {'success': true, 'country_code': 'NP'}),
-        isTrue,
-      );
+      expect(await check('ASIA', 'NP'), RegionVerdict.allowed);
     });
 
     test('blocks a country outside the list', () async {
-      expect(
-        await allows('ASIA', {'success': true, 'country_code': 'US'}),
-        isFalse,
-      );
+      expect(await check('ASIA', 'US'), RegionVerdict.blocked);
     });
 
-    test('lets the visitor in when the country is unknown', () async {
-      expect(await allows('NP', null), isTrue);
+    test('keeps the visitor out when the country is unknown', () async {
+      expect(await check('NP', null), RegionVerdict.unknown);
     });
   });
 }
