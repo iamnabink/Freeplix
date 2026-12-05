@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:freeplix/core/network/tmdb_client.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/discovery_refs.dart';
 import 'package:freeplix/data/models/genre.dart';
 import 'package:freeplix/data/models/media_detail.dart';
@@ -117,6 +118,33 @@ class TmdbRepository {
         .take(10)
         .toList();
   }
+
+  /// One page of a ready-made list, for Browse's "See all" views.
+  /// [seedId] is required for [BrowseFeed.recommended].
+  Future<MediaPage> feed(
+    BrowseFeed feed,
+    MediaType type, {
+    int page = 1,
+    int? seedId,
+  }) => switch (feed) {
+    BrowseFeed.trending => _page(
+      '/trending/${type.wire}/week',
+      page: page,
+      fallbackType: type,
+    ),
+    BrowseFeed.today => _page(
+      '/trending/${type.wire}/day',
+      page: page,
+      fallbackType: type,
+    ),
+    BrowseFeed.nowPlaying => movies(MovieFeed.nowPlaying, page: page),
+    BrowseFeed.upcoming => movies(MovieFeed.upcoming, page: page),
+    BrowseFeed.onTheAir => series(SeriesFeed.onTheAir, page: page),
+    BrowseFeed.recommended =>
+      seedId == null
+          ? Future.value(const MediaPage.empty())
+          : recommendations(type, seedId, page: page),
+  };
 
   Future<MediaPage> search(String query, {int page = 1}) async {
     if (query.trim().isEmpty) return const MediaPage.empty();

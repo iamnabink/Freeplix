@@ -58,6 +58,72 @@ void main() {
     });
   });
 
+  group('MediaFilter newest first', () {
+    test('starts from today, not from announced titles', () {
+      final query = const MediaFilter(
+        sort: SortOption.newest,
+      ).toQuery(MediaType.movie);
+      final today = DateTime.now();
+
+      expect(query['sort_by'], 'primary_release_date.desc');
+      expect(
+        DateTime.parse(query['primary_release_date.lte'] as String),
+        DateTime(today.year, today.month, today.day),
+      );
+      expect(query['vote_count.gte'], 10);
+    });
+
+    test('an explicit year range still wins', () {
+      final query = const MediaFilter(
+        sort: SortOption.newest,
+        yearTo: 2020,
+      ).toQuery(MediaType.tv);
+
+      expect(query['first_air_date.lte'], '2020-12-31');
+    });
+  });
+
+  group('MediaFilter recently aired', () {
+    test('asks series for an episode in the window, minus daily TV', () {
+      final query = const MediaFilter(
+        country: 'IN',
+        airedWithinDays: 180,
+      ).toQuery(MediaType.tv);
+      final today = DateTime.now();
+      final midnight = DateTime(today.year, today.month, today.day);
+
+      expect(DateTime.parse(query['air_date.lte'] as String), midnight);
+      expect(
+        midnight
+            .difference(DateTime.parse(query['air_date.gte'] as String))
+            .inDays,
+        closeTo(180, 1),
+      );
+      expect(query['without_genres'], '10763,10764,10766,10767');
+      expect(query['vote_count.gte'], 3);
+      expect(query.containsKey('first_air_date.gte'), isFalse);
+    });
+
+    test('leaves films alone', () {
+      final query = const MediaFilter(
+        airedWithinDays: 180,
+      ).toQuery(MediaType.movie);
+
+      expect(query.containsKey('air_date.gte'), isFalse);
+      expect(query.containsKey('without_genres'), isFalse);
+      expect(query['vote_count.gte'], 10);
+    });
+
+    test('survives a browse link and counts as a narrowing', () {
+      const filter = MediaFilter(country: 'IN', airedWithinDays: 180);
+      final uri = Uri.parse(filter.browseLocation(MediaType.tv));
+
+      expect(uri.queryParameters['aired'], '180');
+      expect(MediaFilter.fromParams(uri.queryParameters), filter);
+      expect(filter.activeCount, 2);
+    });
+  });
+
   group('MediaFilter URL params', () {
     test('survive a round trip through a browse link', () {
       const filter = MediaFilter(

@@ -132,6 +132,7 @@ class MediaFilter extends Equatable {
     this.minRating,
     this.yearFrom,
     this.yearTo,
+    this.airedWithinDays,
     this.sort = SortOption.popular,
   });
 
@@ -156,6 +157,7 @@ class MediaFilter extends Equatable {
       minRating: double.tryParse(p['rating'] ?? ''),
       yearFrom: int.tryParse(p['from'] ?? ''),
       yearTo: int.tryParse(p['to'] ?? ''),
+      airedWithinDays: int.tryParse(p['aired'] ?? ''),
       sort:
           SortOption.values.where((s) => s.name == p['sort']).firstOrNull ??
           SortOption.popular,
@@ -182,6 +184,10 @@ class MediaFilter extends Equatable {
   final double? minRating;
   final int? yearFrom;
   final int? yearTo;
+
+  /// Series only: shows with an episode out in the last this-many days, so a
+  /// new season of an old show counts, not just this year's premieres.
+  final int? airedWithinDays;
   final SortOption sort;
 
   /// How many filters are narrowing the results, for the badge on the button.
@@ -195,7 +201,8 @@ class MediaFilter extends Equatable {
       (language == null ? 0 : 1) +
       (country == null ? 0 : 1) +
       (minRating == null ? 0 : 1) +
-      (yearFrom == null && yearTo == null ? 0 : 1);
+      (yearFrom == null && yearTo == null ? 0 : 1) +
+      (airedWithinDays == null ? 0 : 1);
 
   bool get isEmpty => activeCount == 0;
 
@@ -214,6 +221,8 @@ class MediaFilter extends Equatable {
     final dateField = type == MediaType.tv
         ? 'first_air_date'
         : 'primary_release_date';
+    // Films have no episodes, so the window only narrows series.
+    final recentlyAired = type == MediaType.tv && airedWithinDays != null;
 
     return {
       'sort_by': sort.wireFor(type),
@@ -224,7 +233,11 @@ class MediaFilter extends Equatable {
       // fresh regional releases that haven't gathered votes yet.
       'vote_count.gte': switch (sort) {
         SortOption.rated => 200,
-        SortOption.popular => 10,
+        // A show's new season is rarely voted on yet, and regional series
+        // gather few TMDB votes at all.
+        _ when recentlyAired => 3,
+        // Newest-first likewise: this week's releases haven't been voted on.
+        SortOption.popular || SortOption.newest => 10,
         _ => 50,
       },
       if (genreIds.isNotEmpty) 'with_genres': genreIds.join(','),
@@ -244,8 +257,22 @@ class MediaFilter extends Equatable {
       if (language != null) 'with_original_language': language,
       if (country != null) 'with_origin_country': country,
       if (minRating != null) 'vote_average.gte': minRating,
+      if (recentlyAired) ...{
+        'air_date.gte': _isoDate(
+          DateTime.now().subtract(Duration(days: airedWithinDays!)),
+        ),
+        'air_date.lte': _today(),
+        // News, reality, soaps and talk shows air daily, so they would fill
+        // every "recently aired" list.
+        'without_genres': _dailyTvGenres,
+      },
       if (yearFrom != null) '$dateField.gte': '$yearFrom-01-01',
-      if (yearTo != null) '$dateField.lte': '$yearTo-12-31',
+      if (yearTo != null)
+        '$dateField.lte': '$yearTo-12-31'
+      // Newest-first would otherwise open on announced titles that aren't
+      // out yet; start from today and go back.
+      else if (sort == SortOption.newest)
+        '$dateField.lte': _today(),
     };
   }
 
@@ -262,6 +289,7 @@ class MediaFilter extends Equatable {
     double? Function()? minRating,
     int? Function()? yearFrom,
     int? Function()? yearTo,
+    int? Function()? airedWithinDays,
     SortOption? sort,
   }) {
     return MediaFilter(
@@ -277,6 +305,9 @@ class MediaFilter extends Equatable {
       minRating: minRating == null ? this.minRating : minRating(),
       yearFrom: yearFrom == null ? this.yearFrom : yearFrom(),
       yearTo: yearTo == null ? this.yearTo : yearTo(),
+      airedWithinDays: airedWithinDays == null
+          ? this.airedWithinDays
+          : airedWithinDays(),
       sort: sort ?? this.sort,
     );
   }
@@ -295,6 +326,7 @@ class MediaFilter extends Equatable {
     if (minRating != null) 'rating': minRating!.toStringAsFixed(0),
     if (yearFrom != null) 'from': '$yearFrom',
     if (yearTo != null) 'to': '$yearTo',
+    if (airedWithinDays != null) 'aired': '$airedWithinDays',
     if (sort != SortOption.popular) 'sort': sort.name,
   };
 
@@ -320,6 +352,16 @@ class MediaFilter extends Equatable {
     minRating,
     yearFrom,
     yearTo,
+    airedWithinDays,
     sort,
   ];
 }
+
+/// TMDB TV genres for News, Reality, Soap and Talk.
+const _dailyTvGenres = '10763,10764,10766,10767';
+
+String _today() => _isoDate(DateTime.now());
+
+String _isoDate(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}'
+    '-${d.day.toString().padLeft(2, '0')}';

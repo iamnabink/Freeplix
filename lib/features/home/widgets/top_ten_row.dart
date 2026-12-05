@@ -7,6 +7,7 @@ import 'package:freeplix/core/theme/app_typography.dart';
 import 'package:freeplix/core/widgets/meta_bar.dart';
 import 'package:freeplix/core/widgets/net_image.dart';
 import 'package:freeplix/core/widgets/sprocket_rail.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/discovery_refs.dart';
 import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_item.dart';
@@ -19,7 +20,7 @@ import 'package:go_router/go_router.dart';
 /// The day's ten most trending titles, ranked — each poster rides in front of
 /// a big ghosted numeral, the way a chart should read at a glance.
 class TopTenRow extends HookWidget {
-  /// The day's trending chart. No browse equivalent, so no "See all".
+  /// The day's trending chart; "See all" opens the whole of it.
   const TopTenRow({super.key}) : title = 'Top 10 today', filter = null;
 
   /// Ten most popular on Netflix right now.
@@ -78,17 +79,19 @@ class TopTenRow extends HookWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (filter != null) ...[
-                  const SizedBox(width: Insets.sm),
-                  TextButton(
-                    // Charts mix films and series; Browse opens on films and
-                    // its Films/Series switch keeps the filter.
-                    onPressed: () => context.push(
-                      filter!.browseLocation(MediaType.movie),
-                    ),
-                    child: const Text('See all'),
+                const SizedBox(width: Insets.sm),
+                TextButton(
+                  // The full catalogue reads newest first, back through
+                  // older titles. Charts mix films and series; Browse opens
+                  // on films and its Films/Series switch keeps the filter.
+                  onPressed: () => context.push(
+                    filter
+                            ?.copyWith(sort: SortOption.newest)
+                            .browseLocation(MediaType.movie) ??
+                        BrowseFeed.today.location(MediaType.movie),
                   ),
-                ],
+                  child: const Text('See all'),
+                ),
               ],
             ),
             const SizedBox(height: Insets.sm),

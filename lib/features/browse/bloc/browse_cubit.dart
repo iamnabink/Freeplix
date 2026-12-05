@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:freeplix/core/network/api_exception.dart';
+import 'package:freeplix/data/models/browse_feed.dart';
 import 'package:freeplix/data/models/genre.dart';
 import 'package:freeplix/data/models/media_filter.dart';
 import 'package:freeplix/data/models/media_item.dart';
@@ -80,7 +81,15 @@ class BrowseCubit extends Cubit<BrowseState> {
     MediaFilter initialFilter = const MediaFilter(),
     this.initialCastId,
     this.initialCastName,
+    this.feed,
+    this.seedId,
   }) : super(BrowseState(filter: initialFilter));
+
+  /// Set when this page shows a ready-made list instead of a filter.
+  final BrowseFeed? feed;
+
+  /// The title a [BrowseFeed.recommended] list comes from.
+  final int? seedId;
 
   final TmdbRepository _repository;
   final MediaType type;
@@ -151,11 +160,10 @@ class BrowseCubit extends Cubit<BrowseState> {
   Future<void> _fetch({required bool reset}) async {
     try {
       final page = reset ? 1 : state.page + 1;
-      final result = await _repository.discover(
-        type,
-        page: page,
-        filter: state.filter,
-      );
+      final feed = this.feed;
+      final result = feed == null
+          ? await _repository.discover(type, page: page, filter: state.filter)
+          : await _repository.feed(feed, type, page: page, seedId: seedId);
 
       emit(
         state.copyWith(
