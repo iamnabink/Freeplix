@@ -17,6 +17,12 @@ abstract final class AppConfig {
   /// Empty by default — see [StreamSource] for the shape.
   static const streamSourcesJson = String.fromEnvironment('FREEPLIX_SOURCES');
 
+  /// Who may open the app: comma-separated ISO country codes, and/or `ASIA`.
+  /// Empty (the default) lets everyone in. See `RegionPolicy`.
+  static const allowedRegions = String.fromEnvironment(
+    'FREEPLIX_ALLOWED_REGIONS',
+  );
+
   static const tmdbBaseUrl = 'https://api.themoviedb.org/3';
   static const tmdbImageBaseUrl = 'https://image.tmdb.org/t/p';
 

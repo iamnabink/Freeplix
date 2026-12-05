@@ -54,13 +54,16 @@ jobs:
           TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           FREEPLIX_SOURCES: ${{ secrets.FREEPLIX_SOURCES }}
+          # A repository *variable*, not a secret: e.g. `NP` or `ASIA`.
+          FREEPLIX_ALLOWED_REGIONS: ${{ vars.FREEPLIX_ALLOWED_REGIONS }}
         run: |
           flutter build web \
             --release \
             --base-href "/Freeplix/" \
             --dart-define=TMDB_API_READ_ACCESS_TOKEN="$TMDB_API_READ_ACCESS_TOKEN" \
             --dart-define=TMDB_API_KEY="$TMDB_API_KEY" \
-            --dart-define=FREEPLIX_SOURCES="$FREEPLIX_SOURCES"
+            --dart-define=FREEPLIX_SOURCES="$FREEPLIX_SOURCES" \
+            --dart-define=FREEPLIX_ALLOWED_REGIONS="$FREEPLIX_ALLOWED_REGIONS"
           cp build/web/index.html build/web/404.html
           touch build/web/.nojekyll
 

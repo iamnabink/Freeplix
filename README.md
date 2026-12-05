@@ -273,6 +273,18 @@ Repository secrets, under **Settings → Secrets and variables → Actions**:
 | `TMDB_API_KEY` | fallback | TMDB v3 key |
 | `FREEPLIX_SOURCES` | yes | JSON array of playback sources |
 
+Repository variables, on the **Variables** tab of the same page:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `FREEPLIX_ALLOWED_REGIONS` | no | Who may open the app: ISO country codes and/or `ASIA`, e.g. `NP` or `ASIA`. Unset lets everyone in |
+
+> The region check looks the visitor's country up from their IP (ipwho.is,
+> falling back to api.country.is) and shows a "not available" page outside
+> the list. It runs in the browser, so it is a courtesy gate: a VPN or an
+> edited bundle gets past it, and a visitor whose lookup fails is let in.
+> For a hard block, put the site behind a host firewall (Cloudflare, Vercel).
+
 > The TMDB key is compiled into the published bundle and is readable by anyone
 > who opens devtools. A repository secret keeps it out of the source and the
 > build logs, but it cannot keep it out of the artifact — the browser needs the
